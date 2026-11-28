@@ -1,15 +1,11 @@
-local mvec_add = mvector3.add
-local mvec_mul = mvector3.multiply
-local mvec_set = mvector3.set
-local to_vec = Vector3()
-
 function HUDManager:reset_floating_healthbar()
-	self._healthbar_panel = self._healthbar_panel or managers.hud:panel(PlayerBase.PLAYER_INFO_HUD_FULLSCREEN_PD2)
+	self._healthbar_panel = self._healthbar_panel or self:panel(PlayerBase.PLAYER_INFO_HUD_FULLSCREEN_PD2)
 
 	self._next_unit_raycast_t = 0
 
-	self._unit_slotmask_no_walls, self._unit_slot_mask_empty = FloatingHealthbars:character_slot_mask()
-	self._unit_slotmask = self._unit_slotmask_no_walls + managers.slot:get_mask("bullet_blank_impact_targets")
+	self._unit_slotmask, self._unit_slot_mask_empty = FloatingHealthbars:character_slot_mask()
+	self._shield_slotmask = managers.slot:get_mask("enemy_shield_check")
+	self._wall_slotmask = managers.slot:get_mask("bullet_blank_impact_targets") - self._shield_slotmask
 
 	if self._unit_healthbar and self._unit_healthbar:alive() then
 		self._unit_healthbar:destroy()
@@ -18,6 +14,20 @@ function HUDManager:reset_floating_healthbar()
 	end
 end
 
+function HUDManager:_raycast_floating_healthbar(from, to)
+	local unit_rays
+	if FloatingHealthbars.settings.extended_raycast then
+		unit_rays = World:raycast_all("ray", from, to, "slot_mask", self._unit_slotmask, "sphere_cast_radius", 30)
+	else
+		local ray = World:raycast("ray", from, to, "slot_mask", self._unit_slotmask, "sphere_cast_radius", 30)
+		unit_rays = ray and { ray } or {}
+	end
+	local wall_ray = #unit_rays > 0 and World:raycast("ray", from, to, "slot_mask", self._wall_slotmask)
+	local max_dis = wall_ray and wall_ray.distance - 50 or math.huge
+	return unit_rays, max_dis
+end
+
+local pos_to = Vector3()
 function HUDManager:update_floating_healthbar(t)
 	if self._next_unit_raycast_t > t then
 		return
@@ -26,7 +36,8 @@ function HUDManager:update_floating_healthbar(t)
 	self._next_unit_raycast_t = t + 0.05
 
 	local player = managers.player:local_player()
-	if not alive(player) or self._unit_slot_mask_empty or FloatingHealthbars.settings.loud_only and managers.groupai and managers.groupai:state():whisper_mode() then
+	local settings = FloatingHealthbars.settings
+	if not alive(player) or self._unit_slot_mask_empty or settings.loud_only and managers.groupai and managers.groupai:state():whisper_mode() then
 		if self._unit_healthbar and self._unit_healthbar:alive() then
 			self._unit_healthbar:destroy()
 			self._unit_healthbar = nil
@@ -35,25 +46,41 @@ function HUDManager:update_floating_healthbar(t)
 	end
 
 	local cam = player:camera()
-	local from = cam:position()
-	mvec_set(to_vec, cam:forward())
-	mvec_mul(to_vec, player:movement():current_state():in_steelsight() and FloatingHealthbars.settings.max_distance_ads or FloatingHealthbars.settings.max_distance)
-	mvec_add(to_vec, from)
-	local ray1 = World:raycast("ray", from, to_vec, "slot_mask", self._unit_slotmask_no_walls, "sphere_cast_radius", 30)
-	local ray2 = World:raycast("ray", from, to_vec, "slot_mask", self._unit_slotmask)
+	local pos_from = cam:position()
+	mvector3.set(pos_to, cam:forward())
+	mvector3.multiply(pos_to, player:movement():current_state():in_steelsight() and settings.max_distance_ads or settings.max_distance)
+	mvector3.add(pos_to, pos_from)
 
-	local unit = ray1 and (not ray2 or ray2.unit == ray1.unit or ray2.distance > ray1.distance + 60) and ray1.unit or ray2 and ray2.unit
-	if unit and unit:in_slot(8) and unit:parent() and unit:parent():in_slot(self._unit_slotmask_no_walls) then
-		unit = unit:parent()
+	local valid_unit
+	local checked_units = {}
+	local unit_rays, max_dis = self:_raycast_floating_healthbar(pos_from, pos_to)
+	for _, ray in ipairs(unit_rays) do
+		if ray.distance > max_dis then
+			break
+		end
+
+		local unit = ray.unit
+		if not checked_units[unit:key()] then
+			checked_units[unit:key()] = unit
+
+			if unit:in_slot(self._shield_slotmask) and unit:parent() and unit:parent():in_slot(self._unit_slotmask) then
+				unit = unit:parent()
+			end
+
+			if EnemyHealthBar.is_valid_unit(unit) then
+				valid_unit = unit
+				break
+			end
+		end
 	end
 
-	if self._unit_healthbar and (self._unit_healthbar._unit ~= unit or not self._unit_healthbar:alive()) then
+	if self._unit_healthbar and (self._unit_healthbar._unit ~= valid_unit or not self._unit_healthbar:alive()) then
 		self._unit_healthbar:hide()
 		self._unit_healthbar = nil
 	end
 
-	if not self._unit_healthbar and EnemyHealthBar.is_valid_unit(unit) then
-		self._unit_healthbar = unit:unit_data()._healthbar or EnemyHealthBar:new(self._healthbar_panel, unit)
+	if not self._unit_healthbar and valid_unit then
+		self._unit_healthbar = valid_unit:unit_data()._healthbar or EnemyHealthBar:new(self._healthbar_panel, valid_unit)
 		self._unit_healthbar:show(t == 0)
 	end
 end

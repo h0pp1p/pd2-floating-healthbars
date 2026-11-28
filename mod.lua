@@ -43,6 +43,7 @@ if not FloatingHealthbars then
 			max_distance = 10000,
 			max_distance_ads = 10000,
 			vertical_offset = 30,
+			extended_raycast = false,
 			enemies = true,
 			friendlies = true,
 			civilians = true,
@@ -171,6 +172,7 @@ if not FloatingHealthbars then
 			preset.max_distance = nil
 			preset.max_distance_ads = nil
 			preset.vertical_offset = nil
+			preset.extended_raycast = nil
 			preset.enemies = nil
 			preset.friendlies = nil
 			preset.civilians = nil
@@ -835,6 +837,22 @@ if not FloatingHealthbars then
 			callback = "floating_healthbars_value",
 			priority = 97
 		}))
+
+		MenuHelper:AddDivider({
+			menu_id = menu_id_distance,
+			size = 16,
+			priority = 96
+		})
+
+		MenuHelper:AddToggle({
+			menu_id = menu_id_distance,
+			id = "extended_raycast",
+			title = "menu_floating_healthbars_extended_raycast",
+			desc = "menu_floating_healthbars_extended_raycast_desc",
+			value = FloatingHealthbars.settings.extended_raycast,
+			callback = "floating_healthbars_toggle",
+			priority = 95
+		})
 
 		-- Unit types
 		add_item(MenuHelper:AddToggle({
