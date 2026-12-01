@@ -445,6 +445,8 @@ function EnemyHealthBar.is_valid_unit(unit)
 		return false
 	elseif FloatingHealthbars.settings.damaged_only and dmg:health_ratio() >= 1 then
 		return false
+	elseif FloatingHealthbars.settings.bosses_only and not HopLib:unit_info_manager():get_info(unit):is_boss() then
+		return false
 	end
 	return true
 end

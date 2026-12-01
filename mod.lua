@@ -51,6 +51,7 @@ if not FloatingHealthbars then
 			turrets = true,
 			damaged_only = false,
 			loud_only = false,
+			bosses_only = false,
 			bg_tint_color = "FFFFFF",
 			fg_tint_color = "FFFFFF",
 			hp_tint_color = "FFFFFF",
@@ -924,6 +925,16 @@ if not FloatingHealthbars then
 			value = FloatingHealthbars.settings.loud_only,
 			callback = "floating_healthbars_toggle",
 			priority = 88
+		}))
+
+		add_item(MenuHelper:AddToggle({
+			menu_id = menu_id_units,
+			id = "bosses_only",
+			title = "menu_floating_healthbars_bosses_only",
+			desc = "menu_floating_healthbars_bosses_only_desc",
+			value = FloatingHealthbars.settings.bosses_only,
+			callback = "floating_healthbars_toggle",
+			priority = 87
 		}))
 
 		-- Colors
